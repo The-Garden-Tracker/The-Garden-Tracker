@@ -196,17 +196,18 @@ function meadowMenu(open){
   list.replaceChildren(...Object.keys(FOREST).map(k=>{const b=el('button',FOREST[k][0],k==now?'on':'',()=>{data.meadow=k;store();meadowMenu(false);paint(0)});b.type='button';return b}));
 }
 $('#mpick').onclick=()=>meadowMenu($('#mlist').hidden);
-// One tree for every 10 minutes, each built in stages
+// One tree for every 60 minutes, quick to sprout and slow to finish, each built in stages
 function focusTrees(g,type,done,total){
+  total=Math.min(total,64);
   const set=FOREST[type][5],cols=Math.ceil(Math.sqrt(total)),rows=Math.ceil(total/cols),gap=150/cols,size=Math.min(160,gap*1.7);
   g.clearRect(0,0,240,240);oval(g,120,165,108,56,0,FOREST[type][1]);
   for(let i=0;i<total;i++){
-    const grow=Math.max(0,Math.min(1,(done-i*10)/10));
-    if(done<=i*10&&i)continue;
+    const grow=Math.max(0,Math.min(1,(done-i*60)/60));
+    if(done<=i*60&&i)continue;
     const col=i%cols,row=i/cols|0,x=120+(col-(cols-1)/2)*gap,y=165+(row-(rows-1)/2)*(80/rows);
-    g.save();g.translate(x-size/2,y-size*.85);g.scale(size/120,size/120);drawTree(g,set[i%set.length],grow);g.restore();
+    g.save();g.translate(x-size/2,y-size*.85);g.scale(size/120,size/120);drawTree(g,set[i%set.length],Math.sqrt(grow));g.restore();
   }
-  const full=Math.min(total,Math.floor(done/10));
+  const full=Math.min(total,Math.floor(done/60));
   $('#forest').textContent=`${full} of ${total} trees grown`;
 }
 // seed, stem, trunk, branches, then leaves
@@ -234,7 +235,7 @@ function start(h,mins){
   const step=()=>{const left=Math.max(0,Math.ceil((end-Date.now())/1000));
     $('#ring').style.setProperty('--left',Math.min(100,100-(end-Date.now())/(mins*600))+'%');
     $('#time').textContent=`${left/60|0}:${String(left%60).padStart(2,'0')}`;
-    focusTrees(g,h.type||'flowers',before+(mins*60-left)/60,Math.ceil((before+mins)/10));
+    focusTrees(g,h.type||'flowers',before+(mins*60-left)/60,Math.ceil((before+mins)/60));
     if(!left)finish()};
   const finish=()=>{stop();
       const spent=Math.max(1,Math.round((mins*60000-(paused||Math.max(0,end-Date.now())))/60000));
