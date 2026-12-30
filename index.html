@@ -57,7 +57,7 @@ footer{text-align:center;padding:0 16px 40px}
 </style>
 </head>
 <body>
-<header><h1 id="greet"></h1><p id="sum"></p><p><button id="peek">Preview a full year</button></p></header>
+<header><h1 id="greet"></h1><p id="sum"></p><p><button id="peek">Preview a full month</button></p></header>
 <main><button id="back" hidden>Back to all gardens</button><div id="years" class="row" hidden></div>
   <section>
     <h2>Every day</h2>
@@ -67,7 +67,7 @@ footer{text-align:center;padding:0 16px 40px}
   </section>
   <section>
     <h2>Today’s to-dos</h2>
-    <small>Every finished to-do adds a flower to this year’s meadow.</small>
+    <small>Every finished to-do adds a flower to this month’s meadow.</small>
     <canvas id="meadow" aria-label="Your flower garden"></canvas><ul id="tasks"></ul>
     <form id="tf"><input placeholder="Something to do today" required maxlength="80" aria-label="New to-do"><button>Add to-do</button></form>
   </section>
@@ -102,29 +102,26 @@ const WD=['S','M','T','W','T','F','S'],dkey=d=>d.toLocaleDateString('en-CA'),at=
 function streak(h){let n=0;for(let i=0;i<4000;i++){const k=key(i);if(h.days.includes(k))n++;else if(i)break}return n}
 function best(h){if(!h.days.length)return 0;const d=at([...h.days].sort()[0]),set=new Set(h.days),end=key();let n=0,m=0;
   for(let k=dkey(d);k<=end;d.setDate(d.getDate()+1),k=dkey(d)){if(set.has(k))m=Math.max(m,++n);else if(k<end)n=0}return m}
-// Each plant needs a random 3 to 21 check-ins and carries over into the next year
-function trees(h){
+// Keeping a habit every day of a month fills all 36 tiles
+const info36=(h,m)=>({done:h.days.filter(d=>d.startsWith(m)).length,all:new Date(+m.slice(0,4),+m.slice(5),0).getDate()});
+function monthPlants(h,m){
   h.seed??=[...h.name].reduce((a,c)=>a+c.charCodeAt(0),0);
-  const days=[...h.days].sort(),list=[];
-  for(let k=0,i=0;;k++){
-    const need=3+Math.floor(rnd(h.seed+k*7.31)*19),got=Math.min(days.length-i,need);
-    i+=got;list.push({n:k,got,need,end:days[i-1]});
-    if(got<need)return list;
-  }
+  const{done,all}=info36(h,m);
+  return Array.from({length:Math.round(done/all*36)},(_,i)=>{
+    const age=done-1-Math.floor(i*done/36),need=2+Math.floor(rnd(h.seed+i*7.31)*6);
+    return done==all?1:Math.min(1,.4+.6*age/need);
+  });
 }
-const shown=(h,y)=>trees(h).filter(p=>p.got&&(p.got<p.need?y==year():p.end.startsWith(y)));
-function status(h){const c=trees(h).pop();return `${shown(h,year()).filter(p=>p.got==p.need).length} plants this year. Next plant: ${c.got} of ${c.need} days`}
-function go(v){view=v;preview=false;yr=year();month=at(key().slice(0,8)+'01');$('#peek').textContent='Preview a full year';render();scrollTo(0,0)}
+function status(h){const{done,all}=info36(h,period());return `${done} of ${all} days this month, garden ${Math.round(done/all*100)}% full`}
+function go(v){view=v;preview=false;yr=period();month=at(key().slice(0,8)+'01');$('#peek').textContent='Preview a full month';render();scrollTo(0,0)}
 function details(h){
-  const box=el('div'),name=el('input'),edit=el('div',null,'row'),cal=el('div',null,'cal'),head=el('div',null,'row'),bars=el('div',null,'bars'),focus=el('div',null,'row');
+  const box=el('div'),name=el('input'),edit=el('div',null,'row'),cal=el('div',null,'cal'),bars=el('div',null,'bars'),focus=el('div',null,'row');
   name.value=h.name;name.maxLength=40;name.setAttribute('aria-label','Habit name');
   edit.append(name,el('button','Rename',null,()=>{const v=name.value.trim();if(v){h.name=v;change();toast('Renamed')}}));
   const mins=el('input');mins.type='number';mins.min=1;mins.max=600;mins.value=h.mins||25;mins.style.width='90px';mins.setAttribute('aria-label','Focus minutes');
   focus.append(el('span','Focus for'),mins,el('span','minutes'),el('button','Start',null,()=>{const m=Math.round(+mins.value);if(!(m>=1&&m<=600))return toast('Type a time from 1 to 600 minutes');h.mins=m;store();start(h,m)}));
   focus.style.flexWrap='wrap';focus.style.marginTop='10px';
   
-  const move=n=>{month.setMonth(month.getMonth()+n);render()};
-  head.append(el('button','‹',null,()=>move(-1)),el('div',month.toLocaleDateString('en',{month:'long',year:'numeric'}),'name'),el('button','›',null,()=>move(1)));
   cal.append(...WD.map(w=>el('small',w)));
   for(let i=0;i<month.getDay();i++)cal.append(el('span'));
   for(const d=new Date(month);d.getMonth()==month.getMonth();d.setDate(d.getDate()+1)){
@@ -133,17 +130,17 @@ function details(h){
   for(let i=5;i>=0;i--){const d=at(key().slice(0,8)+'01');d.setMonth(d.getMonth()-i);
     const n=h.days.filter(k=>k.startsWith(dkey(d).slice(0,7))).length,col=el('div',n),bar=el('i');
     bar.style.height=n*2.4+'px';col.append(bar,d.toLocaleDateString('en',{month:'short'}));bars.append(col)}
-  box.append(focus,head,cal,el('p',`Current streak ${streak(h)}, longest ${best(h)}, ${h.days.length} check-ins`),bars,el('p','Name'),edit);
+  box.append(focus,cal,el('p',`Current streak ${streak(h)}, longest ${best(h)}, ${h.days.length} check-ins`),bars,el('p','Name'),edit);
   if(!h.type){const pick=el('div',null,'row');pick.style.flexWrap='wrap';pick.append(el('p','Choose this garden’s type (one time only):'),...Object.keys(FOREST).map(k=>el('button',FOREST[k][0],null,()=>{h.type=k;change()})));box.prepend(pick)}
   return box;
 }
 function render(){
-  const today=key();yr??=year();
+  const today=key();yr??=period();
   if(view&&view!='meadow'&&!data.habits.includes(view))view=null;
   $('#back').hidden=$('#peek').hidden=$('#years').hidden=!view;
-  const turn=n=>{yr=String(+yr+n);month=at(yr==year()?today.slice(0,8)+'01':yr+'-12-01');render()};
-  const next=el('button','›',null,()=>turn(1));next.disabled=yr>=year();
-  $('#years').replaceChildren(el('button','‹',null,()=>turn(-1)),el('div',yr+' garden','name'),next);
+  const turn=n=>{month.setMonth(month.getMonth()+n);yr=dkey(month).slice(0,7);render()};
+  const next=el('button','›',null,()=>turn(1));next.disabled=yr>=period();
+  $('#years').replaceChildren(el('button','‹',null,()=>turn(-1)),el('div',at(yr+'-01').toLocaleDateString('en',{month:'long',year:'numeric'})+' garden','name'),next);
   $('#habits').closest('section').hidden=view=='meadow';
   $('#tasks').closest('section').hidden=!!view&&view!='meadow';
   $('#hf').hidden=!!view;
@@ -186,7 +183,7 @@ $('#load').onclick=()=>$('#file').click();
 $('#file').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d.habits.every(h=>Array.isArray(h.days))||!Array.isArray(d.tasks))throw 0;data=d;change();toast('Garden restored')}catch(x){toast('That file is not a garden backup')}e.target.value=''};
 
 // Gardens
-const year=()=>key().slice(0,4),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const period=()=>key().slice(0,7),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let preview=false;
 const rnd=s=>{const x=Math.sin(s*999.7)*43758.5;return x-Math.floor(x)};
 function oval(g,x,y,rx,ry,a,col){g.fillStyle=col;g.beginPath();g.ellipse(x,y,rx,ry,a,0,7);g.fill()}
@@ -257,10 +254,10 @@ function paint(t){
     if(c.width!=Math.round(W*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
     g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
     let plants=[];
-    if(c.habit)plants=preview?Array(36).fill(1):shown(c.habit,yr).map(p=>p.got/p.need);
-    else plants=Array(preview?36:data.tasks.filter(k=>k.done&&k.done.startsWith(yr)).length).fill(1);
+    if(c.habit)plants=preview?Array(36).fill(1):monthPlants(c.habit,yr);
+    else plants=Array(preview?16:data.tasks.filter(k=>k.done&&k.done.startsWith(yr)).length).fill(1);
     const[,grass,speck,soil,dark,set]=FOREST[c.habit?.type]||FOREST.flowers;
-    const N=Math.max(6,Math.ceil(Math.sqrt(plants.length))),tw=W*.46/N,th=tw*.55,top=H*.14,mx=W/2,my=top+N*th,low=top+2*N*th,deep=W*.08;
+    const N=Math.max(c.habit?6:4,Math.ceil(Math.sqrt(plants.length))),tw=W*.46/N,th=tw*.55,top=H*.14,mx=W/2,my=top+N*th,low=top+2*N*th,deep=W*.08;
     const poly=(col,...p)=>{g.fillStyle=col;g.beginPath();p.forEach(([x,y])=>g.lineTo(x,y));g.fill()};
     const L=[mx-N*tw,my],R=[mx+N*tw,my],B=[mx,low],down=([x,y],d)=>[x,y+d];
     oval(g,mx,low+deep+8,W*.36,H*.035,0,'#0002');
@@ -286,7 +283,7 @@ function paint(t){
 let last=0;
 function loop(t){if(t-last>50){paint(t);last=t}requestAnimationFrame(loop)}
 $('#back').onclick=()=>go(null);
-$('#peek').onclick=e=>{preview=!preview;e.target.textContent=preview?'Back to my garden':'Preview a full year';paint(0)};
+$('#peek').onclick=e=>{preview=!preview;e.target.textContent=preview?'Back to my garden':'Preview a full month';paint(0)};
 addEventListener('resize',()=>paint(0));
 const hr=new Date().getHours();
 $('#greet').textContent=hr<12?'Good morning':hr<18?'Good afternoon':'Good evening';
