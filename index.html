@@ -291,9 +291,13 @@ function sprite(spec,q=1){
   const ball=(x,y,z,f)=>oval(g,x,y,z,z,0,f),shade=(x,y,z)=>{ball(x,y,z,col);ball(x+z*.25,y+z*.25,z*.65,'#00000018');ball(x-z*.3,y-z*.3,z*.45,'#ffffff40')};
   const flower=(x,y,z,p,m)=>{for(let k=0;k<6;k++)oval(g,x+Math.cos(k*1.047)*z*.6,y+Math.sin(k*1.047)*z*.6,z*.55,z*.36,k*1.047,p);ball(x,y,z*.3,m)};
   if(kind=='pine'||kind=='snow'){
-    const top=102-18-68*part(0,.5);line('#7a4a2a',8,[60,102],[60,(102+top)/2],[60,top]);
+    // each layer starts at just over half size, and the trunk always ends inside the top one
+    const tiers=[[90,32,34],[72,26,32],[54,20,30]].map(([y,w,h],i)=>{const k=part(.3+i*.2,.6+i*.2);return k?.55+.45*k:0});
+    const top=84-24*part(0,.3);
+    const tip=Math.min(...tiers.map((k,i)=>k?[90,72,54][i]-[34,32,30][i]*k*.6:999));
+    const end=tip==999?top:tip;line('#7a4a2a',8,[60,102],[60,(102+end)/2],[60,end]);
     [[90,32,34],[72,26,32],[54,20,30]].forEach(([y,w,h],i)=>{
-      const k=part(.3+i*.2,.6+i*.2);if(!k)return;w*=k;h*=k;
+      const k=tiers[i];if(!k)return;w*=k;h*=k;
       tri(col,[60,y-h],[60-w,y],[60+w,y]);tri('#00000028',[60,y-h],[60,y],[60+w,y]);
       if(kind=='snow'&&q>.9)tri('#fff',[60,y-h],[60-w*.45,y-h*.55],[60+w*.45,y-h*.55])})
   }else if(kind=='round'||kind=='orb'){
