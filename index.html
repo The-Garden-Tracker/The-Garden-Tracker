@@ -20,7 +20,9 @@ li{background:var(--card);border:1px solid var(--line);border-radius:14px;paddin
 .row{display:flex;gap:10px;align-items:center}
 .name{flex:1;overflow-wrap:anywhere;font-weight:700}
 small{color:var(--soft)}
-#pick{width:100%;text-align:left}
+#pick,#mpick{width:100%;text-align:left}
+#mlist{display:flex;flex-direction:column;background:#3d8a6e;border-radius:18px;padding:6px;margin-top:6px;max-height:240px;overflow:auto}
+#mlist button{flex:none;text-align:left;border:0}
 #kind{width:100%;display:flex;flex-direction:column;gap:2px;max-height:240px;overflow:auto;background:#3d8a6e;border-radius:18px;padding:6px}
 #kind button{flex:none;text-align:left;border:0;padding:9px 14px}
 #kind button[aria-pressed=true]{background:#fff;color:#245c49;font-weight:700}
@@ -68,11 +70,11 @@ footer{text-align:center;padding:0 16px 40px}
   <section>
     <h2>Today’s to-dos</h2>
     <small>Every finished to-do adds a flower to this month’s meadow.</small>
-    <canvas id="meadow" aria-label="Your flower garden"></canvas><ul id="tasks"></ul>
+    <button id="mpick" type="button" aria-expanded="false" hidden></button><div id="mlist" hidden></div><canvas id="meadow" aria-label="Your flower garden"></canvas><ul id="tasks"></ul>
     <form id="tf"><input placeholder="Something to do today" required maxlength="80" aria-label="New to-do"><button>Add to-do</button></form>
   </section>
 </main>
-<div id="focus" hidden><div id="ring"><canvas id="grow" width="240" height="240"></canvas></div><div id="time"></div><p>Stay with it. Your plant is growing.</p><button id="stop">Stop</button></div>
+<div id="focus" hidden><div id="ring"><canvas id="grow" width="240" height="240"></canvas></div><div id="time"></div><p>Stay with it. Your plant is growing.</p><div class="row"><button id="pause">Pause</button><button id="stop">Stop</button></div></div>
 <footer>
   <button id="save">Download backup</button>
   <button id="load">Restore backup</button>
@@ -149,9 +151,10 @@ function render(){
     info.append(el('div',h.name),el('small',status(h)));
     row.append(check(on,'Done today: '+h.name,()=>toggle(h,today)),info,remove(data.habits,h));
     li.append(row);if(view){const cv=el('canvas');cv.habit=h;li.append(cv,details(h))}return li}));
-  $('#meadow').hidden=view!='meadow';
+  $('#meadow').hidden=$('#mpick').hidden=view!='meadow';
+  meadowMenu(false);
   let door=$('#door');
-  if(!door){door=el('button','Open my to-do flower garden','enter',()=>go('meadow'));door.id='door';$('#meadow').after(door)}
+  if(!door){door=el('button','Open my to-do garden','enter',()=>go('meadow'));door.id='door';$('#meadow').after(door)}
   door.hidden=!!view;
   const list=data.tasks.filter(t=>!t.done||t.done==today);
   $('#tasks').replaceChildren(...list.map(t=>{
@@ -165,15 +168,26 @@ function render(){
   $('#sum').textContent=total?(got==total?'Everything done. Your garden is in full joy!':`${got} of ${total} done today`):'Nothing planned today';
   paint(0);
 }
+function meadowMenu(open){
+  const now=data.meadow||'flowers',btn=$('#mpick'),list=$('#mlist');
+  list.hidden=!open;btn.setAttribute('aria-expanded',open);btn.textContent=`Garden type: ${FOREST[now][0]} ${open?'▴':'▾'}`;
+  list.replaceChildren(...Object.keys(FOREST).map(k=>{const b=el('button',FOREST[k][0],k==now?'on':'',()=>{data.meadow=k;store();meadowMenu(false);paint(0)});b.type='button';return b}));
+}
+$('#mpick').onclick=()=>meadowMenu($('#mlist').hidden);
 function stop(){clearInterval(tick);$('#focus').hidden=true}
 $('#stop').onclick=stop;
 function start(h,mins){
-  const end=Date.now()+mins*6e4,g=$('#grow').getContext('2d');$('#focus').hidden=false;clearInterval(tick);
+  let end=Date.now()+mins*6e4,paused=0;const g=$('#grow').getContext('2d');$('#focus').hidden=false;clearInterval(tick);
   const step=()=>{const left=Math.max(0,Math.ceil((end-Date.now())/1000)),z=60+150*(1-left/(mins*60));
     $('#ring').style.setProperty('--left',Math.min(100,100-(end-Date.now())/(mins*600))+'%');
     $('#time').textContent=`${left/60|0}:${String(left%60).padStart(2,'0')}`;
     g.clearRect(0,0,240,240);g.drawImage(sprite(FOREST[h.type||'flowers'][5][0]),(240-z)/2,220-z*.85,z,z);
     if(!left){stop();if(!h.days.includes(key()))toggle(h,key());toast('Focus finished. Habit checked off.')}};
+  const btn=$('#pause');btn.textContent='Pause';
+  btn.onclick=()=>{
+    if(paused){end=Date.now()+paused;paused=0;tick=setInterval(step,100);btn.textContent='Pause'}
+    else{paused=end-Date.now();if(paused<=0){paused=0;return step()}clearInterval(tick);btn.textContent='Resume'}
+  };
   tick=setInterval(step,100);step();
 }
 $('#hf').onsubmit=e=>{e.preventDefault();const v=e.target[0].value.trim();if(v){data.habits.push({name:v,days:[],type:chosen});e.target.reset();change()}};
@@ -256,7 +270,7 @@ function paint(t){
     let plants=[];
     if(c.habit)plants=preview?Array(36).fill(1):monthPlants(c.habit,yr);
     else plants=Array(preview?16:data.tasks.filter(k=>k.done&&k.done.startsWith(yr)).length).fill(1);
-    const[,grass,speck,soil,dark,set]=FOREST[c.habit?.type]||FOREST.flowers;
+    const[,grass,speck,soil,dark,set]=FOREST[c.habit?c.habit.type:data.meadow]||FOREST.flowers;
     const N=Math.max(c.habit?6:4,Math.ceil(Math.sqrt(plants.length))),tw=W*.46/N,th=tw*.55,top=H*.14,mx=W/2,my=top+N*th,low=top+2*N*th,deep=W*.08;
     const poly=(col,...p)=>{g.fillStyle=col;g.beginPath();p.forEach(([x,y])=>g.lineTo(x,y));g.fill()};
     const L=[mx-N*tw,my],R=[mx+N*tw,my],B=[mx,low],down=([x,y],d)=>[x,y+d];
