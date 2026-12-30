@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#4fa585">
-<title>The Garden Tracker</title>
+<title>My Garden: daily habits and to-dos</title>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#4fa585;--card:#ffffff24;--ink:#fff;--soft:#e3f5ea;--leaf:#8fd14f;--bloom:#ffe27a;--line:#ffffff40;color-scheme:dark}
@@ -76,7 +76,7 @@ footer{text-align:center;padding:0 16px 40px}
     <form id="tf"><input placeholder="Something to do today" required maxlength="80" aria-label="New to-do"><button>Add to-do</button></form>
   </section>
 </main>
-<div id="focus" hidden><div id="ring"><canvas id="grow" width="240" height="240"></canvas></div><div id="time"></div><p>Stay with it. Your plant is growing.</p><div class="row"><input id="extra" type="number" min="1" max="600" value="5" aria-label="Minutes to add" style="width:90px"><button id="add">Add minutes</button></div><div class="row"><button id="pause">Pause</button><button id="stop">Stop</button></div></div>
+<div id="focus" hidden><div id="ring"><canvas id="grow" width="240" height="240"></canvas></div><div id="time"></div><p id="forest"></p><div class="row"><input id="extra" type="number" min="1" max="600" value="5" aria-label="Minutes to add" style="width:90px"><button id="add">Add minutes</button></div><div class="row"><button id="done">Done</button><button id="pause">Pause</button><button id="stop">Stop</button></div></div>
 <footer>
   <h2>Sync your devices</h2>
   <p id="syncState" role="status">Connecting needs internet.</p>
@@ -102,7 +102,6 @@ let timer;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(timer);timer=setTimeout(()=>t.classList.remove('show'),2200)}
 const cheers=['Well done. Your garden noticed.','Small steps grow tall trees.','Another drop of water.','Faithful in little things.'];
 const cheer=()=>toast(cheers[Math.random()*cheers.length|0]);
-const stage=n=>n==0?'Seed':n<4?'Sprout':n<10?'Sapling':n<30?'Young tree':'Mighty tree';
 function el(tag,text,cls,click){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;if(click)e.onclick=click;return e}
 const change=()=>{store();render()};
 function toggle(h,d){const i=h.days.indexOf(d);if(i<0){h.days.push(d);cheer()}else h.days.splice(i,1);change()}
@@ -121,7 +120,7 @@ function monthPlants(h,m){
   const{done,all}=info36(h,m);
   return Array.from({length:Math.round(done/all*36)},(_,i)=>{
     const age=done-1-Math.floor(i*done/36),need=2+Math.floor(rnd(h.seed+i*7.31)*6);
-    return done==all?1:Math.min(1,.4+.6*age/need);
+    return done==all?1:Math.min(1,.15+.85*age/need);
   });
 }
 function status(h){const{done,all}=info36(h,period());return `${done} of ${all} days this month, garden ${Math.round(done/all*100)}% full`}
@@ -162,7 +161,7 @@ function render(){
   $('#hf').hidden=!!view;
   $('#habits').replaceChildren(...data.habits.filter(h=>!view||h==view).map(h=>{
     const on=h.days.includes(today),li=el('li',null,on?'done':''),row=el('div',null,'row'),info=el(view?'div':'button',null,view?'name':'name open',view?null:()=>go(h));
-    info.append(el('div',h.name),el('small',status(h)));
+    info.append(el('div',h.name),el('small',status(h)+(sessions(h.name).length?`. Today: ${tally(sessions(h.name))}`:'')));
     row.append(check(on,'Done today: '+h.name,()=>toggle(h,today)),info,remove(data.habits,h));
     li.append(row);if(view){const cv=el('canvas');cv.habit=h;li.append(cv,details(h))}return li}));
   $('#meadow').hidden=$('#mpick').hidden=view!='meadow';
@@ -188,6 +187,7 @@ function render(){
   const mine=data.habits;
   const total=mine.length+list.length,got=mine.filter(h=>h.days.includes(today)).length+list.filter(t=>t.done).length;
   $('#sum').textContent=total?(got==total?'Everything done. Your garden is in full joy!':`${got} of ${total} done today`):'Nothing planned today';
+  if(sessions().length)$('#sum').textContent+=`. Today: ${tally(sessions())}`;
   paint(0);
 }
 function meadowMenu(open){
@@ -196,18 +196,54 @@ function meadowMenu(open){
   list.replaceChildren(...Object.keys(FOREST).map(k=>{const b=el('button',FOREST[k][0],k==now?'on':'',()=>{data.meadow=k;store();meadowMenu(false);paint(0)});b.type='button';return b}));
 }
 $('#mpick').onclick=()=>meadowMenu($('#mlist').hidden);
+// One tree for every 10 minutes, each built in stages
+function focusTrees(g,type,done,total){
+  const set=FOREST[type][5],cols=Math.ceil(Math.sqrt(total)),rows=Math.ceil(total/cols),gap=150/cols,size=Math.min(160,gap*1.7);
+  g.clearRect(0,0,240,240);oval(g,120,165,108,56,0,FOREST[type][1]);
+  for(let i=0;i<total;i++){
+    const grow=Math.max(0,Math.min(1,(done-i*10)/10));
+    if(done<=i*10&&i)continue;
+    const col=i%cols,row=i/cols|0,x=120+(col-(cols-1)/2)*gap,y=165+(row-(rows-1)/2)*(80/rows);
+    g.save();g.translate(x-size/2,y-size*.85);g.scale(size/120,size/120);drawTree(g,set[i%set.length],grow);g.restore();
+  }
+  const full=Math.min(total,Math.floor(done/10));
+  $('#forest').textContent=`${full} of ${total} trees grown`;
+}
+// seed, stem, trunk, branches, then leaves
+const stages={};
+function drawTree(g,spec,p){
+  oval(g,60,103,16,4,0,'#6b4a30');
+  if(p<.08){oval(g,60,100,4,3,.5,'#c9935a');return}
+  if(p<.25){const t=6+(p-.08)*105;g.strokeStyle='#4f8a2c';g.lineWidth=2.5;g.beginPath();g.moveTo(60,102);g.lineTo(60,102-t);g.stroke();
+    for(const d of[-1,1])oval(g,60+d*5,102-t,6,3,-d*.5,'#7cc243');return}
+  const q=Math.round((p-.25)/.75*20)/20,z=120*(.5+.5*q);
+  g.drawImage(sprite(spec,q),60-z/2,102-z*.85,z,z);
+}
+// cached picture of a plant at one of 20 growth steps
+function stage(spec,grow){
+  const step=Math.round(grow*20),id=spec+step;
+  if(!stages[id]){const c=stages[id]=document.createElement('canvas');c.width=c.height=240;const g=c.getContext('2d');g.scale(2,2);drawTree(g,spec,step/20)}
+  return stages[id];
+}
+const sessions=n=>(data.log||[]).filter(x=>x.d==key()&&(n==null||x.n==n));
+const tally=l=>`${l.length} focus session${l.length>1?'s':''}, ${l.reduce((a,x)=>a+x.m,0)} min`;
 function stop(){clearInterval(tick);$('#focus').hidden=true}
 $('#stop').onclick=stop;
 function start(h,mins){
-  let end=Date.now()+mins*6e4,paused=0;const g=$('#grow').getContext('2d');$('#focus').hidden=false;clearInterval(tick);
-  const step=()=>{const left=Math.max(0,Math.ceil((end-Date.now())/1000)),z=60+150*(1-left/(mins*60));
+  const before=sessions().reduce((a,x)=>a+x.m,0);let end=Date.now()+mins*6e4,paused=0;const g=$('#grow').getContext('2d');$('#focus').hidden=false;clearInterval(tick);
+  const step=()=>{const left=Math.max(0,Math.ceil((end-Date.now())/1000));
     $('#ring').style.setProperty('--left',Math.min(100,100-(end-Date.now())/(mins*600))+'%');
     $('#time').textContent=`${left/60|0}:${String(left%60).padStart(2,'0')}`;
-    g.clearRect(0,0,240,240);g.drawImage(sprite(FOREST[h.type||'flowers'][5][0]),(240-z)/2,220-z*.85,z,z);
-    if(!left){stop();
+    focusTrees(g,h.type||'flowers',before+(mins*60-left)/60,Math.ceil((before+mins)/10));
+    if(!left)finish()};
+  const finish=()=>{stop();
+      const spent=Math.max(1,Math.round((mins*60000-(paused||Math.max(0,end-Date.now())))/60000));
+      (data.log??=[]).push({t:Date.now(),d:key(),m:spent,n:h.task?h.task.text:h.name});
       // look the item up again, since syncing may have replaced the data
-      if(h.task){const t=data.tasks.find(x=>x.text==h.task.text&&x.added==h.task.added);if(t){t.done=key();change()}toast('Focus finished. To-do checked off.')}
-      else{const now=data.habits.find(x=>x.name==h.name);if(now&&!now.days.includes(key()))toggle(now,key());toast('Focus finished. Habit checked off.')}}};
+      if(h.task){const t=data.tasks.find(x=>x.text==h.task.text&&x.added==h.task.added);if(t)t.done=key();change()}
+      else{const now=data.habits.find(x=>x.name==h.name);if(now&&!now.days.includes(key()))toggle(now,key());else change()}
+      toast(`Well done, ${spent} min of focus. Checked off.`)};
+  $('#done').onclick=finish;
   const btn=$('#pause');btn.textContent='Pause';
   btn.onclick=()=>{
     if(paused){end=Date.now()+paused;paused=0;tick=setInterval(step,100);btn.textContent='Pause'}
@@ -245,42 +281,45 @@ const FOREST={
  bamboo:['Bamboo grove','#9cc96a','#d7eda8','#8c6a45','#715334',['bamboo:#79b83c','bamboo:#4f9a45']]
 };
 const cache={};
-function sprite(spec){
-  if(cache[spec])return cache[spec];
-  const[kind,col]=spec.split(':'),c=cache[spec]=document.createElement('canvas');c.width=c.height=240;
+function sprite(spec,q=1){
+  const id=spec+q;if(cache[id])return cache[id];
+  const[kind,col]=spec.split(':'),c=cache[id]=document.createElement('canvas');c.width=c.height=240;
   const g=c.getContext('2d');g.scale(2,2);let s=spec.length*31+7;const r=()=>rnd(s++);
+  const part=(a,b)=>Math.max(0,Math.min(1,(q-a)/(b-a)));
   const tri=(f,a,b,d)=>{g.fillStyle=f;g.beginPath();g.moveTo(...a);g.lineTo(...b);g.lineTo(...d);g.fill()};
-  const line=(f,w,a,q,b)=>{g.strokeStyle=f;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(...a);g.quadraticCurveTo(...q,...b);g.stroke()};
+  const line=(f,w,a,m,b)=>{g.strokeStyle=f;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(...a);g.quadraticCurveTo(...m,...b);g.stroke()};
   const ball=(x,y,z,f)=>oval(g,x,y,z,z,0,f),shade=(x,y,z)=>{ball(x,y,z,col);ball(x+z*.25,y+z*.25,z*.65,'#00000018');ball(x-z*.3,y-z*.3,z*.45,'#ffffff40')};
   const flower=(x,y,z,p,m)=>{for(let k=0;k<6;k++)oval(g,x+Math.cos(k*1.047)*z*.6,y+Math.sin(k*1.047)*z*.6,z*.55,z*.36,k*1.047,p);ball(x,y,z*.3,m)};
   if(kind=='pine'||kind=='snow'){
-    line('#7a4a2a',8,[60,102],[60,90],[60,84]);
-    for(const[y,w,h]of[[90,32,34],[72,26,32],[54,20,30]]){
+    const top=102-18-68*part(0,.5);line('#7a4a2a',8,[60,102],[60,(102+top)/2],[60,top]);
+    [[90,32,34],[72,26,32],[54,20,30]].forEach(([y,w,h],i)=>{
+      const k=part(.3+i*.2,.6+i*.2);if(!k)return;w*=k;h*=k;
       tri(col,[60,y-h],[60-w,y],[60+w,y]);tri('#00000028',[60,y-h],[60,y],[60+w,y]);
-      if(kind=='snow')tri('#fff',[60,y-h],[60-w*.45,y-h*.55],[60+w*.45,y-h*.55])}
+      if(kind=='snow'&&q>.9)tri('#fff',[60,y-h],[60-w*.45,y-h*.55],[60+w*.45,y-h*.55])})
   }else if(kind=='round'||kind=='orb'){
-    if(kind=='orb'){const l=g.createRadialGradient(60,55,5,60,55,55);l.addColorStop(0,col+'aa');l.addColorStop(1,col+'00');g.fillStyle=l;g.fillRect(0,0,120,120)}
-    line('#7a5138',8,[60,102],[57,80],[60,65]);
-    for(const[x,y,z]of[[40,62,18],[80,62,18],[60,66,20],[48,45,20],[74,45,19],[60,32,18]])shade(x,y,z);
-    for(let i=0;i<30;i++)ball(32+r()*56,25+r()*50,1.6,kind=='orb'?'#fff':'#ffffff90');
-  }else if(kind=='bush'){
-    shade(40,92,15);shade(80,92,15);shade(60,84,22);
-    for(let i=0;i<9;i++)ball(38+r()*44,72+r()*25,2.2,'#fff');
-  }else if(kind=='cactus'){
-    line(col,18,[60,100],[60,70],[60,38]);line(col,11,[60,80],[36,82],[36,58]);line(col,11,[60,68],[84,70],[84,48]);
-    line('#ffffff50',3,[55,96],[55,70],[55,40]);flower(60,30,9,'#ff6f91','#ffd34d');
-  }else if(kind=='palm'){
-    line('#a97b4f',9,[60,102],[76,70],[62,38]);
-    for(const[x,y]of[[20,50],[26,22],[58,8],[94,20],[104,50]])line(col,10,[62,38],[(62+x)/2,y-14],[x,y]);
-    ball(56,42,6,'#8a5a2b');ball(68,43,6,'#7a4a22');
-  }else if(kind=='bamboo'){
-    for(const[x,h]of[[44,66],[60,86],[76,56]]){
-      line(col,7,[x,100],[x,70],[x,100-h]);
-      for(let y=82;y>100-h;y-=18){line('#2f6b2a',2,[x-4,y],[x,y+1],[x+4,y]);const d=r()<.5?-1:1;oval(g,x+d*13,y-6,12,3.5,-d*.4,col)}}
+    if(kind=='orb'&&q>.8){const l=g.createRadialGradient(60,55,5,60,55,55);l.addColorStop(0,col+'aa');l.addColorStop(1,col+'00');g.fillStyle=l;g.fillRect(0,0,120,120)}
+    const up=part(0,.3);line('#7a5138',8,[60,102],[57,102-22*up],[60,102-37*up]);
+    const balls=[[40,62,18],[80,62,18],[60,66,20],[48,45,20],[74,45,19],[60,32,18]],arm=part(.2,.55);
+    if(arm)for(const[x,y]of balls)line('#7a5138',3.5,[60,72],[60,70],[60+(x-60)*arm,72+(y-72)*arm]);
+    balls.forEach(([x,y,z],i)=>{const k=part(.4+i*.07,.65+i*.07);if(k)shade(x,y,z*k)});
+    for(let i=0;i<30;i++){const x=32+r()*56,y=25+r()*50;if(q>.9)ball(x,y,1.6,kind=='orb'?'#fff':'#ffffff90')}
+  }else if(kind=='daisy'||kind=='hydrangea'){
+    for(let i=0;i<80;i++){const a=r()*6.28,d=Math.sqrt(r()),f=r()*3;if(i<80*part(0,.5))oval(g,60+Math.cos(a)*d*38,82+Math.sin(a)*d*24,9,4.5,f,['#2f7d3a','#43964a','#5cae52'][i%3])}
+    if(kind=='hydrangea'){const k=part(.4,.7);if(k)ball(60,62,32*k,'#d9608a');
+      for(let i=0;i<70;i++){const a=r()*6.28,d=Math.sqrt(r());if(i<70*part(.5,1))flower(60+Math.cos(a)*d*31,62+Math.sin(a)*d*28,6,['#f27fa6','#f79cba','#fcc0d3'][i%3],'#fff0f5')}}
+    else for(let i=0;i<11;i++){const x=28+i*19%66+r()*6,y=38+r()*40;
+      if(i<11*part(.25,.7))line('#3f8a3c',2.5,[60,95],[x,80],[x,y]);
+      if(i<11*part(.55,1))flower(x,y,11,col,col=='#fff'?'#f5b820':'#e8588a')}
   }else{
-    for(let i=0;i<80;i++){const a=r()*6.28,d=Math.sqrt(r());oval(g,60+Math.cos(a)*d*38,82+Math.sin(a)*d*24,9,4.5,r()*3,['#2f7d3a','#43964a','#5cae52'][i%3])}
-    if(kind=='hydrangea'){ball(60,62,32,'#d9608a');for(let i=0;i<70;i++){const a=r()*6.28,d=Math.sqrt(r());flower(60+Math.cos(a)*d*31,62+Math.sin(a)*d*28,6,['#f27fa6','#f79cba','#fcc0d3'][i%3],'#fff0f5')}}
-    else for(let i=0;i<11;i++){const x=28+i*19%66+r()*6,y=38+r()*40;line('#3f8a3c',2.5,[60,95],[x,80],[x,y]);flower(x,y,11,col,col=='#fff'?'#f5b820':'#e8588a')}
+    // cactus, palm, bamboo and bushes rise from the ground
+    const z=.3+.7*q;g.translate(60,102);g.scale(z,z);g.translate(-60,-102);
+    if(kind=='bush'){shade(40,92,15);shade(80,92,15);shade(60,84,22);if(q>.8)for(let i=0;i<9;i++)ball(38+r()*44,72+r()*25,2.2,'#fff')}
+    else if(kind=='cactus'){line(col,18,[60,100],[60,70],[60,38]);if(q>.35)line(col,11,[60,80],[36,82],[36,58]);if(q>.6)line(col,11,[60,68],[84,70],[84,48]);line('#ffffff50',3,[55,96],[55,70],[55,40]);if(q>.9)flower(60,30,9,'#ff6f91','#ffd34d')}
+    else if(kind=='palm'){line('#a97b4f',9,[60,102],[76,70],[62,38]);
+      [[20,50],[26,22],[58,8],[94,20],[104,50]].forEach(([x,y],i)=>{if(q>.3+i*.12)line(col,10,[62,38],[(62+x)/2,y-14],[x,y])});
+      if(q>.9){ball(56,42,6,'#8a5a2b');ball(68,43,6,'#7a4a22')}}
+    else for(const[x,h]of[[44,66],[60,86],[76,56]]){line(col,7,[x,100],[x,70],[x,100-h]);
+      for(let y=82;y>100-h;y-=18){line('#2f6b2a',2,[x-4,y],[x,y+1],[x+4,y]);const d=r()<.5?-1:1;if(q>.4)oval(g,x+d*13,y-6,12,3.5,-d*.4,col)}}
   }
   return c;
 }
@@ -292,7 +331,7 @@ function paint(t){
     g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
     let plants=[];
     if(c.habit)plants=preview?Array(36).fill(1):monthPlants(c.habit,yr);
-    else plants=Array(preview?16:data.tasks.filter(k=>k.done&&k.done.startsWith(yr)).length).fill(1);
+    else plants=Array(preview?16:data.tasks.filter(k=>k.done&&k.done.startsWith(yr)).length).fill(1).map((_,i,l)=>Math.min(1,.15+(l.length-1-i)*.2));
     const[,grass,speck,soil,dark,set]=FOREST[c.habit?c.habit.type:data.meadow]||FOREST.flowers;
     const N=Math.max(c.habit?6:4,Math.ceil(Math.sqrt(plants.length))),tw=W*.46/N,th=tw*.55,top=H*.14,mx=W/2,my=top+N*th,low=top+2*N*th,deep=W*.08;
     const poly=(col,...p)=>{g.fillStyle=col;g.beginPath();p.forEach(([x,y])=>g.lineTo(x,y));g.fill()};
@@ -308,11 +347,7 @@ function paint(t){
       const x=mx+(p.i-p.j)*tw,y=top+(p.i+p.j+1)*th,size=tw*2.1;
       oval(g,x,y,tw*.5,th*.45,0,'#00000025');
       g.save();g.translate(x,y);g.transform(1,0,calm?0:Math.sin(t/900+p.n)*.03,1,0,0);
-      if(p.grow<.35){
-        const u=tw*(.2+p.grow);
-        g.strokeStyle='#3f7f2a';g.lineWidth=2;g.beginPath();g.moveTo(0,0);g.lineTo(0,-u);g.stroke();
-        for(const k of[-1,1])oval(g,k*u*.35,-u,u*.4,u*.2,-k*.5,'#4fa83a');
-      }else{const z=size*(.4+.6*p.grow);g.drawImage(sprite(set[(p.n*5+(p.n>>2))%set.length]),-z/2,-z*.85,z,z)}
+      g.drawImage(stage(set[(p.n*5+(p.n>>2))%set.length],p.grow),-size/2,-size*.85,size,size);
       g.restore();
     });
   }
