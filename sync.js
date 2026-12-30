@@ -29,6 +29,7 @@ function merge(a,b){
     const same=out.tasks.find(x=>x.text==t.text&&x.added==t.added);
     if(same)same.done=same.done||t.done;else out.tasks.push({...t});
   }
+  out.log=[...new Map([...(a.log||[]),...(b.log||[])].map(x=>[x.t,x])).values()];
   return out;
 }
 window.onLocalChange=()=>{
