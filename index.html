@@ -303,6 +303,17 @@ const hr=new Date().getHours();
 $('#greet').textContent=hr<12?'Good morning':hr<18?'Good afternoon':'Good evening';
 render();if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});if(!calm)requestAnimationFrame(loop);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+// Reload when a newer version has been uploaded
+let version;
+async function checkUpdate(){
+  try{
+    const v=(await fetch(location.pathname,{method:'HEAD',cache:'no-store'})).headers.get('etag');
+    if(version&&v&&v!=version&&$('#focus').hidden)location.reload();
+    version??=v;
+  }catch(e){}
+}
+checkUpdate();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 </script>
 </body>
 </html>
