@@ -4,6 +4,8 @@ self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{
   const req=e.request;
   if(req.method!='GET')return;
+  // never cache Firebase's live data or sign-in requests
+  if(![location.hostname,'www.gstatic.com','fonts.googleapis.com','fonts.gstatic.com'].includes(new URL(req.url).hostname))return;
   const mine=new URL(req.url).origin==location.origin;
   const work=caches.open('garden').then(async c=>{
     const old=await c.match(req);
