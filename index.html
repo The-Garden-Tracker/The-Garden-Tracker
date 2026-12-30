@@ -175,7 +175,15 @@ function render(){
     const li=el('li',null,t.done?'done':''),row=el('div',null,'row'),name=el('div',t.text,'name');
     if(!t.done&&t.added<today)name.append(el('br'),el('small','Waiting since '+t.added));
     row.append(check(!!t.done,'Done: '+t.text,()=>{t.done=t.done?null:today;if(t.done)cheer();change()}),name,remove(data.tasks,t));
-    li.append(row);return li}));
+    li.append(row);
+    if(!t.done){
+      const box=el('div',null,'row'),mins=el('input');
+      mins.type='number';mins.min=1;mins.max=600;mins.value=t.mins||25;mins.style.width='90px';mins.setAttribute('aria-label','Focus minutes');
+      box.style.cssText='flex-wrap:wrap;margin-top:8px';box.hidden=true;
+      box.append(mins,el('span','minutes'),el('button','Start',null,()=>{const m=Math.round(+mins.value);if(!(m>=1&&m<=600))return toast('Type a time from 1 to 600 minutes');t.mins=m;store();start({task:t,type:data.meadow},m)}));
+      row.insertBefore(el('button','Focus',null,()=>box.hidden=!box.hidden),row.lastChild);li.append(box);
+    }
+    return li}));
   if(!list.length)$('#tasks').append(el('li','Nothing yet. What will you do today?'));
   const mine=data.habits;
   const total=mine.length+list.length,got=mine.filter(h=>h.days.includes(today)).length+list.filter(t=>t.done).length;
@@ -196,7 +204,10 @@ function start(h,mins){
     $('#ring').style.setProperty('--left',Math.min(100,100-(end-Date.now())/(mins*600))+'%');
     $('#time').textContent=`${left/60|0}:${String(left%60).padStart(2,'0')}`;
     g.clearRect(0,0,240,240);g.drawImage(sprite(FOREST[h.type||'flowers'][5][0]),(240-z)/2,220-z*.85,z,z);
-    if(!left){stop();if(!h.days.includes(key()))toggle(h,key());toast('Focus finished. Habit checked off.')}};
+    if(!left){stop();
+      // look the item up again, since syncing may have replaced the data
+      if(h.task){const t=data.tasks.find(x=>x.text==h.task.text&&x.added==h.task.added);if(t){t.done=key();change()}toast('Focus finished. To-do checked off.')}
+      else{const now=data.habits.find(x=>x.name==h.name);if(now&&!now.days.includes(key()))toggle(now,key());toast('Focus finished. Habit checked off.')}}};
   const btn=$('#pause');btn.textContent='Pause';
   btn.onclick=()=>{
     if(paused){end=Date.now()+paused;paused=0;tick=setInterval(step,100);btn.textContent='Pause'}
