@@ -20,9 +20,9 @@ li{background:var(--card);border:1px solid var(--line);border-radius:14px;paddin
 .row{display:flex;gap:10px;align-items:center}
 .name{flex:1;overflow-wrap:anywhere;font-weight:700}
 small{color:var(--soft)}
-#pick,#mpick{width:100%;text-align:left}
-#mlist{display:flex;flex-direction:column;background:#3d8a6e;border-radius:18px;padding:6px;margin-top:6px;max-height:240px;overflow:auto}
-#mlist button{flex:none;text-align:left;border:0}
+#pick,#mpick,.tpick{width:100%;text-align:left}
+#mlist,.types{display:flex;flex-direction:column;background:#3d8a6e;border-radius:18px;padding:6px;margin-top:6px;max-height:240px;overflow:auto}
+#mlist button,.types button{flex:none;text-align:left;border:0}
 #kind{width:100%;display:flex;flex-direction:column;gap:2px;max-height:240px;overflow:auto;background:#3d8a6e;border-radius:18px;padding:6px}
 #kind button{flex:none;text-align:left;border:0;padding:9px 14px}
 #kind button[aria-pressed=true]{background:#fff;color:#245c49;font-weight:700}
@@ -65,7 +65,7 @@ footer{text-align:center;padding:0 16px 40px}
     <h2>Every day</h2>
     <small>Tap a name to open its garden.</small>
     <ul id="habits"></ul>
-    <form id="hf"><input placeholder="New daily habit" required maxlength="40" aria-label="New daily habit"><button>Add garden</button><button type="button" id="pick" aria-expanded="false"></button><div id="kind" role="group" aria-label="Forest type" hidden></div></form>
+    <form id="hf"><input placeholder="New daily habit" required maxlength="40" aria-label="New daily habit"><button>Add garden</button></form>
   </section>
   <section>
     <h2>Today’s to-dos</h2>
@@ -133,7 +133,11 @@ function details(h){
     const n=h.days.filter(k=>k.startsWith(dkey(d).slice(0,7))).length,col=el('div',n),bar=el('i');
     bar.style.height=n*2.4+'px';col.append(bar,d.toLocaleDateString('en',{month:'short'}));bars.append(col)}
   box.append(focus,cal,el('p',`Current streak ${streak(h)}, longest ${best(h)}, ${h.days.length} check-ins`),bars,el('p','Name'),edit);
-  if(!h.type){const pick=el('div',null,'row');pick.style.flexWrap='wrap';pick.append(el('p','Choose this garden’s type (one time only):'),...Object.keys(FOREST).map(k=>el('button',FOREST[k][0],null,()=>{h.type=k;change()})));box.prepend(pick)}
+  const now=h.type||'flowers',list=el('div',null,'types'),btn=el('button',`Garden type: ${FOREST[now][0]} ▾`,'tpick',()=>{
+    list.hidden=!list.hidden;btn.setAttribute('aria-expanded',!list.hidden);btn.textContent=`Garden type: ${FOREST[now][0]} ${list.hidden?'▾':'▴'}`});
+  list.hidden=true;btn.setAttribute('aria-expanded',false);
+  list.append(...Object.keys(FOREST).map(k=>el('button',FOREST[k][0],k==now?'on':'',()=>{h.type=k;change()})));
+  box.prepend(btn,list);
   return box;
 }
 function render(){
@@ -190,7 +194,7 @@ function start(h,mins){
   };
   tick=setInterval(step,100);step();
 }
-$('#hf').onsubmit=e=>{e.preventDefault();const v=e.target[0].value.trim();if(v){data.habits.push({name:v,days:[],type:chosen});e.target.reset();change()}};
+$('#hf').onsubmit=e=>{e.preventDefault();const v=e.target[0].value.trim();if(v){data.habits.push({name:v,days:[],type:'flowers'});e.target.reset();change()}};
 $('#tf').onsubmit=e=>{e.preventDefault();const v=e.target[0].value.trim();if(v){data.tasks.push({text:v,added:key(),done:null});e.target.reset();change()}};
 $('#save').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='garden-backup.json';a.click()};
 $('#load').onclick=()=>$('#file').click();
@@ -213,14 +217,6 @@ const FOREST={
  beach:['Palm island','#f5e2a8','#fff','#4bb8cf','#3598b4',['palm:#2f9e58','palm:#58b843','bush:#4ca85a']],
  bamboo:['Bamboo grove','#9cc96a','#d7eda8','#8c6a45','#715334',['bamboo:#79b83c','bamboo:#4f9a45']]
 };
-let chosen='flowers';
-function menu(open){$('#kind').hidden=!open;$('#pick').setAttribute('aria-expanded',open);$('#pick').textContent=`Forest type: ${FOREST[chosen][0]} ${open?'▴':'▾'}`}
-$('#pick').onclick=()=>menu($('#kind').hidden);
-menu(false);
-for(const k in FOREST){
-  const chip=el('button',FOREST[k][0],null,()=>{chosen=k;for(const x of $('#kind').children)x.setAttribute('aria-pressed',x==chip);menu(false)});
-  chip.type='button';chip.setAttribute('aria-pressed',k==chosen);$('#kind').append(chip);
-}
 const cache={};
 function sprite(spec){
   if(cache[spec])return cache[spec];
