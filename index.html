@@ -76,7 +76,7 @@ footer{text-align:center;padding:0 16px 40px}
     <form id="tf"><input placeholder="Something to do today" required maxlength="80" aria-label="New to-do"><button>Add to-do</button></form>
   </section>
 </main>
-<div id="focus" hidden><div id="ring"><canvas id="grow" width="240" height="240"></canvas></div><div id="time"></div><p>Stay with it. Your plant is growing.</p><div class="row"><input id="extra" type="number" min="1" max="600" value="5" aria-label="Minutes to add" style="width:90px"><button id="add">Add minutes</button></div><div class="row"><button id="pause">Pause</button><button id="stop">Stop</button></div></div>
+<div id="focus" hidden><div id="ring"><canvas id="grow" width="240" height="240"></canvas></div><div id="time"></div><p id="forest"></p><div class="row"><input id="extra" type="number" min="1" max="600" value="5" aria-label="Minutes to add" style="width:90px"><button id="add">Add minutes</button></div><div class="row"><button id="pause">Pause</button><button id="stop">Stop</button></div></div>
 <footer>
   <h2>Sync your devices</h2>
   <p id="syncState" role="status">Connecting needs internet.</p>
@@ -196,14 +196,33 @@ function meadowMenu(open){
   list.replaceChildren(...Object.keys(FOREST).map(k=>{const b=el('button',FOREST[k][0],k==now?'on':'',()=>{data.meadow=k;store();meadowMenu(false);paint(0)});b.type='button';return b}));
 }
 $('#mpick').onclick=()=>meadowMenu($('#mlist').hidden);
+// One tree for every 10 minutes, each built in stages
+function focusTrees(g,type,done,total){
+  const set=FOREST[type][5],cols=Math.ceil(Math.sqrt(total)),rows=Math.ceil(total/cols),gap=150/cols,size=Math.min(160,gap*1.7);
+  g.clearRect(0,0,240,240);oval(g,120,165,108,56,0,FOREST[type][1]);
+  for(let i=0;i<total;i++){
+    const grow=Math.max(0,Math.min(1,(done-i*10)/10));
+    if(done<=i*10&&i)continue;
+    const col=i%cols,row=i/cols|0,x=120+(col-(cols-1)/2)*gap,y=165+(row-(rows-1)/2)*(80/rows);
+    oval(g,x,y,size*.16,size*.05,0,'#5a3d25');
+    if(grow>=.1&&grow<.3){
+      g.strokeStyle='#2f6b22';g.lineWidth=2;g.beginPath();g.moveTo(x,y);g.lineTo(x,y-size*.14);g.stroke();
+      for(const k of[-1,1])oval(g,x+k*size*.05,y-size*.14,size*.07,size*.03,-k*.5,'#3f9a30');
+    }else if(grow>=.3){
+      const z=size*(grow>=1?1:grow>=.65?.75:.5);g.drawImage(sprite(set[i%set.length]),x-z/2,y-z*.85,z,z);
+    }
+  }
+  const full=Math.min(total,Math.floor(done/10));
+  $('#forest').textContent=`${full} of ${total} trees grown`;
+}
 function stop(){clearInterval(tick);$('#focus').hidden=true}
 $('#stop').onclick=stop;
 function start(h,mins){
   let end=Date.now()+mins*6e4,paused=0;const g=$('#grow').getContext('2d');$('#focus').hidden=false;clearInterval(tick);
-  const step=()=>{const left=Math.max(0,Math.ceil((end-Date.now())/1000)),z=60+150*(1-left/(mins*60));
+  const step=()=>{const left=Math.max(0,Math.ceil((end-Date.now())/1000));
     $('#ring').style.setProperty('--left',Math.min(100,100-(end-Date.now())/(mins*600))+'%');
     $('#time').textContent=`${left/60|0}:${String(left%60).padStart(2,'0')}`;
-    g.clearRect(0,0,240,240);g.drawImage(sprite(FOREST[h.type||'flowers'][5][0]),(240-z)/2,220-z*.85,z,z);
+    focusTrees(g,h.type||'flowers',(mins*60-left)/60,Math.ceil(mins/10));
     if(!left){stop();
       // look the item up again, since syncing may have replaced the data
       if(h.task){const t=data.tasks.find(x=>x.text==h.task.text&&x.added==h.task.added);if(t){t.done=key();change()}toast('Focus finished. To-do checked off.')}
