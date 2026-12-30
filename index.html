@@ -76,7 +76,7 @@ footer{text-align:center;padding:0 16px 40px}
     <form id="tf"><input placeholder="Something to do today" required maxlength="80" aria-label="New to-do"><button>Add to-do</button></form>
   </section>
 </main>
-<div id="focus" hidden><div id="ring"><canvas id="grow" width="240" height="240"></canvas></div><div id="time"></div><p>Stay with it. Your plant is growing.</p><div class="row"><button id="pause">Pause</button><button id="stop">Stop</button></div></div>
+<div id="focus" hidden><div id="ring"><canvas id="grow" width="240" height="240"></canvas></div><div id="time"></div><p>Stay with it. Your plant is growing.</p><div class="row"><input id="extra" type="number" min="1" max="600" value="5" aria-label="Minutes to add" style="width:90px"><button id="add">Add minutes</button></div><div class="row"><button id="pause">Pause</button><button id="stop">Stop</button></div></div>
 <footer>
   <h2>Sync your devices</h2>
   <p id="syncState" role="status">Connecting needs internet.</p>
@@ -212,6 +212,12 @@ function start(h,mins){
   btn.onclick=()=>{
     if(paused){end=Date.now()+paused;paused=0;tick=setInterval(step,100);btn.textContent='Pause'}
     else{paused=end-Date.now();if(paused<=0){paused=0;return step()}clearInterval(tick);btn.textContent='Resume'}
+  };
+  $('#add').onclick=()=>{
+    const m=Math.round(+$('#extra').value);if(!(m>=1&&m<=600))return toast('Type 1 to 600 minutes');
+    mins+=m;
+    if(paused){paused+=m*6e4;end=Date.now()+paused}else end+=m*6e4;
+    step();toast(`Added ${m} min`);
   };
   tick=setInterval(step,100);step();
 }
