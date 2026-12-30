@@ -128,7 +128,7 @@ function go(v){view=v;preview=false;yr=period();month=at(key().slice(0,8)+'01');
 function details(h){
   const box=el('div'),name=el('input'),edit=el('div',null,'row'),cal=el('div',null,'cal'),bars=el('div',null,'bars'),focus=el('div',null,'row');
   name.value=h.name;name.maxLength=40;name.setAttribute('aria-label','Habit name');
-  edit.append(name,el('button','Rename',null,()=>{const v=name.value.trim();if(v){h.name=v;change();toast('Renamed')}}));
+  edit.append(name,el('button','Rename',null,()=>{const v=name.value.trim();if(v){(data.log||[]).forEach(x=>{if(x.n==h.name)x.n=v});h.name=v;change();toast('Renamed')}}));
   const mins=el('input');mins.type='number';mins.min=1;mins.max=600;mins.value=h.mins||25;mins.style.width='90px';mins.setAttribute('aria-label','Focus minutes');
   focus.append(el('span','Focus for'),mins,el('span','minutes'),el('button','Start',null,()=>{const m=Math.round(+mins.value);if(!(m>=1&&m<=600))return toast('Type a time from 1 to 600 minutes');h.mins=m;store();start(h,m)}));
   focus.style.flexWrap='wrap';focus.style.marginTop='10px';
@@ -337,6 +337,9 @@ function paint(t){
     let plants=[];
     if(c.habit)plants=preview?Array(36).fill(1):monthPlants(c.habit,yr);
     else plants=Array(preview?16:data.tasks.filter(k=>k.done&&k.done.startsWith(yr)).length).fill(1).map((_,i,l)=>Math.min(1,.15+(l.length-1-i)*.2));
+    // every hour focused this month is a grown tree in this garden
+    const mins=preview?0:(data.log||[]).filter(x=>x.d.startsWith(yr)&&(c.habit?x.n==c.habit.name:!data.habits.some(h=>h.name==x.n))).reduce((a,x)=>a+x.m,0);
+    for(let i=0;i<Math.min(36,Math.ceil(mins/60));i++)plants[i]=Math.max(plants[i]||0,Math.sqrt(Math.min(1,(mins-i*60)/60)));
     const[,grass,speck,soil,dark,set]=FOREST[c.habit?c.habit.type:data.meadow]||FOREST.flowers;
     const N=Math.max(c.habit?6:4,Math.ceil(Math.sqrt(plants.length))),tw=W*.46/N,th=tw*.55,top=H*.14,mx=W/2,my=top+N*th,low=top+2*N*th,deep=W*.08;
     const poly=(col,...p)=>{g.fillStyle=col;g.beginPath();p.forEach(([x,y])=>g.lineTo(x,y));g.fill()};
